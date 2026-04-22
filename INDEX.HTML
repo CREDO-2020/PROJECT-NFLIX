@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFLIX - Watch Movies & TV Shows</title>
+<link rel="shortcut icon" href="favicon.png" type="image/x-icon">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif;}
+body{background:#141414;color:#fff;overflow-x:hidden;}
+header{
+  position:fixed;top:0;left:0;width:100%;z-index:1000;
+  background:rgba(0,0,0,0.8);display:flex;justify-content:space-between;align-items:center;
+  padding:15px 50px;
+}
+header h1{color:#e50914;font-size:26px;font-weight:700;cursor:pointer;}
+nav{display:flex;align-items:center;}
+nav a{color:white;text-decoration:none;margin:0 15px;font-weight:500;transition:0.3s;}
+nav a:hover{color:#e50914;}
+nav input[type="text"]{
+  padding:5px 10px;border-radius:5px;border:none;margin-left:15px;width:200px;
+  font-size:14px;
+}
+
+.hero-carousel{position:relative;height:70vh;width:100%;margin-top:70px;overflow:hidden;}
+.slide{position:absolute;width:100%;height:100%;background-size:cover;background-position:center;opacity:0;transition:opacity 1s ease-in-out;}
+.slide.active{opacity:1;}
+.hero-content{position:absolute;bottom:20%;left:50px;max-width:500px;background:rgba(0,0,0,0.55);padding:25px;border-radius:10px;}
+.hero-content h2{font-size:2em;margin-bottom:10px;}
+.hero-content p{font-size:14px;margin-bottom:15px;}
+.buttons button{background:#e50914;color:white;border:none;padding:10px 20px;margin-right:10px;border-radius:5px;font-weight:bold;cursor:pointer;transition:0.3s;}
+.buttons button:hover{background:#f40612;}
+
+.carousel-row{padding:20px;}
+.carousel-row h3{margin:10px 0 15px 20px;}
+.movie-container{display:flex;overflow-x:auto;scroll-behavior:smooth;}
+.movie-container::-webkit-scrollbar{display:none;}
+.movie{min-width:160px;margin-right:12px;cursor:pointer;background:#1c1c1c;border-radius:10px;transition:transform 0.3s;}
+.movie:hover{transform:scale(1.08);}
+.movie img{width:100%;border-radius:10px 10px 0 0;}
+.movie-info{padding:10px;text-align:center;}
+.movie-info h4{font-size:14px;margin-bottom:5px;}
+.movie-buttons button{background:#e50914;border:none;color:#fff;padding:5px 10px;margin:3px;border-radius:4px;font-size:12px;cursor:pointer;}
+.movie-buttons button:hover{background:#f40612;}
+
+.trailer-modal,.ad-modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);display:none;align-items:center;justify-content:center;z-index:2000;}
+.trailer-content,.ad-content{position:relative;width:80%;max-width:800px;background:black;padding:10px;border-radius:10px;}
+.trailer-content iframe{width:100%;height:450px;border:none;border-radius:10px;}
+.close-btn{position:absolute;top:10px;right:15px;font-size:24px;color:white;cursor:pointer;}
+.skip-btn{position:absolute;bottom:20px;right:20px;background:#e50914;border:none;color:#fff;padding:10px 20px;border-radius:5px;cursor:pointer;}
+.search{
+  background-color: black;
+  color: white;
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="favicon.png" alt="NFLIX Logo" style="height:40px;margin-left:-50px; width:70px;">
+<h1 style="margin-left: -410px;">NFLIX</h1>
+<nav>
+  <a href="#">Home</a>
+  <a href="#">Movies</a>
+  <a href="#">TV Shows</a>
+  <a href="#">Animation</a>
+  <a href="#">Contact</a>
+  <input type="text" id="searchInput" class="search" placeholder="Search movies...">
+</nav>
+</header>
+
+<!-- Hero -->
+<div class="hero-carousel" id="heroCarousel"></div>
+
+<!-- Search Results -->
+<section class="carousel-row" id="searchResultsRow" style="display:none;">
+  <h3>🔍 Search Results</h3>
+  <div class="movie-container" id="searchResults"></div>
+</section>
+
+<!-- Popular -->
+<section class="carousel-row">
+<h3>🔥 Popular Movies</h3>
+<div class="movie-container" id="popularMovies"></div>
+</section>
+
+<!-- Trending -->
+<section class="carousel-row">
+<h3>🚀 New & Trending</h3>
+<div class="movie-container" id="trendingMovies"></div>
+</section>
+
+<!-- Trailer Modal -->
+<div class="trailer-modal" id="trailerModal">
+  <div class="trailer-content">
+    <span class="close-btn" onclick="closeTrailer()">&times;</span>
+    <iframe id="trailerFrame" allowfullscreen></iframe>
+  </div>
+</div>
+
+<!-- Ad Modal -->
+<div class="ad-modal" id="adModal">
+  <div class="ad-content">
+    <span class="close-btn" onclick="skipAd()">&times;</span>
+    <img src="https://via.placeholder.com/800x400?text=Advertisement" style="width:100%;border-radius:10px;">
+    <button class="skip-btn" id="skipBtn">Skip in 5s</button>
+  </div>
+</div>
+   
+<footer>
+  <p style="text-align:center; padding:20px; background:#000; color:#fff;">&copy; 2025 NFLIX. All rights reserved.</p>
+</footer>
+
+<script>
+const TMDB_KEY="bb54859cd1d4a3e4ba02665c0ac50354";
+const heroCarousel=document.getElementById("heroCarousel");
+const popularMoviesContainer=document.getElementById("popularMovies");
+const trendingMoviesContainer=document.getElementById("trendingMovies");
+const trailerModal=document.getElementById("trailerModal");
+const trailerFrame=document.getElementById("trailerFrame");
+const adModal=document.getElementById("adModal");
+const skipBtn=document.getElementById("skipBtn");
+const searchInput=document.getElementById("searchInput");
+const searchResultsRow=document.getElementById("searchResultsRow");
+const searchResults=document.getElementById("searchResults");
+
+let heroMovies=[],currentSlide=0,skipTimeout;
+
+// Hero
+async function fetchHeroMovies(){
+  const res=await fetch(`https://api.themoviedb.org/3/trending/movie/week?api_key=${TMDB_KEY}`);
+  const data=await res.json();
+  heroMovies=data.results.slice(0,5);
+  buildHeroCarousel();
+}
+function buildHeroCarousel(){
+  heroMovies.forEach((movie,index)=>{
+    const slide=document.createElement("div");
+    slide.classList.add("slide");
+    if(index===0)slide.classList.add("active");
+    slide.style.backgroundImage=`url(https://image.tmdb.org/t/p/original${movie.backdrop_path})`;
+    slide.innerHTML=`
+      <div class="hero-content">
+        <h2>${movie.title}</h2>
+        <p>${movie.overview?.substring(0,120)}...</p>
+        <div class="buttons">
+          <button onclick="showAdBeforePlay(${movie.id})">▶ Play</button>
+          <button onclick="showTrailer(${movie.id})">Trailer</button>
+        </div>
+      </div>`;
+    heroCarousel.appendChild(slide);
+  });
+  setInterval(nextSlide,5000);
+}
+function nextSlide(){
+  const slides=document.querySelectorAll(".slide");
+  slides[currentSlide].classList.remove("active");
+  currentSlide=(currentSlide+1)%slides.length;
+  slides[currentSlide].classList.add("active");
+}
+
+// Popular
+async function fetchPopularMovies(){
+  const res=await fetch(`https://api.themoviedb.org/3/movie/popular?api_key=${TMDB_KEY}&language=en-US&page=1`);
+  const data=await res.json();
+  data.results.forEach(movie=>{
+    const div=document.createElement("div");
+    div.classList.add("movie");
+    div.innerHTML=`
+      <img src="https://image.tmdb.org/t/p/w500${movie.poster_path}" alt="${movie.title}">
+      <div class="movie-info">
+        <h4>${movie.title}</h4>
+        <div class="movie-buttons">
+          <button onclick="showAdBeforePlay(${movie.id})">Play</button>
+          <button onclick="showTrailer(${movie.id})">Trailer</button>
+        </div>
+      </div>`;
+    popularMoviesContainer.appendChild(div);
+  });
+}
+
+// Trending
+async function fetchTrendingMovies(){
+  const res=await fetch(`https://api.themoviedb.org/3/trending/movie/day?api_key=${TMDB_KEY}`);
+  const data=await res.json();
+  data.results.forEach(movie=>{
+    const div=document.createElement("div");
+    div.classList.add("movie");
+    div.innerHTML=`
+      <img src="https://image.tmdb.org/t/p/w500${movie.poster_path}" alt="${movie.title}">
+      <div class="movie-info">
+        <h4>${movie.title}</h4>
+        <div class="movie-buttons">
+          <button onclick="showAdBeforePlay(${movie.id})">Play</button>
+          <button onclick="showTrailer(${movie.id})">Trailer</button>
+        </div>
+      </div>`;
+    trendingMoviesContainer.appendChild(div);
+  });
+}
+
+// Search
+searchInput.addEventListener("keydown", async function(e){
+  if(e.key==="Enter" && searchInput.value.trim()!==""){
+    const query=encodeURIComponent(searchInput.value.trim());
+    const res=await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&query=${query}`);
+    const data=await res.json();
+    searchResults.innerHTML="";
+    if(data.results.length>0){
+      searchResultsRow.style.display="block";
+      data.results.forEach(movie=>{
+        const div=document.createElement("div");
+        div.classList.add("movie");
+        div.innerHTML=`
+          <img src="https://image.tmdb.org/t/p/w500${movie.poster_path}" alt="${movie.title}">
+          <div class="movie-info">
+            <h4>${movie.title}</h4>
+            <div class="movie-buttons">
+              <button onclick="showAdBeforePlay(${movie.id})">Play</button>
+              <button onclick="showTrailer(${movie.id})">Trailer</button>
+            </div>
+          </div>`;
+        searchResults.appendChild(div);
+      });
+    }else{
+      searchResultsRow.style.display="none";
+      alert("No movies found.");
+    }
+  }
+});
+
+// Trailer
+async function showTrailer(movieId){
+  const res=await fetch(`https://api.themoviedb.org/3/movie/${movieId}/videos?api_key=${TMDB_KEY}`);
+  const data=await res.json();
+  const trailer=data.results.find(v=>v.type==="Trailer"&&v.site==="YouTube");
+  if(trailer){
+    trailerFrame.src=`https://www.youtube.com/embed/${trailer.key}?autoplay=1`;
+    trailerModal.style.display="flex";
+  }else alert("Trailer not available.");
+}
+function closeTrailer(){trailerModal.style.display="none";trailerFrame.src="";}
+
+// Ad logic
+function showAdBeforePlay(movieId){
+  adModal.style.display="flex";
+  let seconds=5;
+  skipBtn.innerText=`Skip in ${seconds}s`;
+  skipBtn.disabled=true;
+  skipTimeout=setInterval(()=>{
+    seconds--;
+    if(seconds>0) skipBtn.innerText=`Skip in ${seconds}s`;
+    else{skipBtn.innerText="Skip";skipBtn.disabled=false;clearInterval(skipTimeout);}
+  },1000);
+  skipBtn.onclick=()=>{
+    adModal.style.display="none";
+    clearInterval(skipTimeout);
+    showTrailer(movieId);
+  };
+}
+function skipAd(){adModal.style.display="none";clearInterval(skipTimeout);}
+
+// Init
+fetchHeroMovies();
+fetchPopularMovies();
+fetchTrendingMovies();
+</script>
+</body>
+</html>
